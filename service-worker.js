@@ -1,8 +1,9 @@
-const CACHE_NAME = "playform-v1";
+const CACHE_NAME = "playform-v2";
 const APP_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./game-engine.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg"

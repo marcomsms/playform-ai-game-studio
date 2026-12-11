@@ -18,7 +18,7 @@ Open `http://localhost:4173`. To let another player join, both browsers must rea
 
 ## Important prototype limits
 
-- The prompt interpreter runs locally and adapts the world, character, difficulty, and objective. It is not connected to a hosted language model; real generative AI needs a model API and a private server-side API key.
+- The on-device prompt compiler extracts the requested character, setting, items, enemies, actions, goals, difficulty, and time limit, then builds a playable game around them. It is deterministic and does not call a hosted language model; open-ended language generation needs a model API and a private server-side API key.
 - Accounts are stored in the current browser. Passwords are salted and hashed with PBKDF2, but there is no server-side identity, account recovery, or cross-device sign-in. Do not use a real or reused password.
 - The multiplayer server is a small prototype, not production-hardened. Internet play requires hosting it on a reachable HTTPS/WSS endpoint and adding production authentication, abuse protection, and operational safeguards.
 - GitHub Pages serves static files only, so online co-op is disabled on the public Pages site until a separate WebSocket server is deployed.

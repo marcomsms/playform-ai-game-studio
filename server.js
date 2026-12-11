@@ -44,6 +44,14 @@ function sanitizeConfig(config) {
     objective: field("objective", 100, "Collect the glowing seeds"),
     difficulty: field("difficulty", 24, "Balanced"),
     creature: field("creature", 30, "little explorer"),
+    collectable: field("collectable", 50, "glowing orbs"),
+    enemy: field("enemy", 50, "shadow creatures"),
+    targetCount: Number.isInteger(config.targetCount) ? Math.min(20, Math.max(1, config.targetCount)) : 12,
+    enemyCount: Number.isInteger(config.enemyCount) ? Math.min(20, Math.max(1, config.enemyCount)) : 3,
+    timeLimit: Number.isInteger(config.timeLimit) ? Math.min(300, Math.max(30, config.timeLimit)) : 60,
+    location: field("location", 60, "dreamlike world"),
+    mechanics: config.mechanics && typeof config.mechanics === "object" ? config.mechanics : {},
+    prompt: field("prompt", 500, ""),
     rule: field("rule", 12, "collect"),
     dimension: config.dimension === "3d" ? "3d" : "2d"
   };

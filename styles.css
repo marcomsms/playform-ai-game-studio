@@ -368,6 +368,17 @@ textarea {
 }
 .game-toolbar > div:first-child { display: flex; align-items: center; gap: 8px; }
 .game-toolbar strong { font-size: 13px; }
+.game-toolbar > div:first-child { min-width: 0; flex-wrap: wrap; }
+.game-toolbar strong { overflow-wrap: anywhere; }
+.world-caption {
+  min-height: 18px;
+  margin: 0 0 7px;
+  overflow: hidden;
+  color: #909890;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .difficulty-badge { margin-left: 4px; color: #a0a69f; font-size: 9px; }
 .mode-badge { margin-left: 5px; padding: 4px 7px; border-radius: 10px; color: #7a8375; background: #f0f3ed; font-size: 8px; font-weight: 800; letter-spacing: .5px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #94b973; box-shadow: 0 0 0 3px #edf3e7; }
@@ -516,30 +527,6 @@ canvas { width: 100%; height: 100%; display: block; }
 
 @media (max-width: 600px) {
   .auth-card { padding: 26px 22px; }
-
-  @media (pointer: coarse) and (min-width: 601px) {
-    .mobile-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 24px 6px;
-      touch-action: none;
-      user-select: none;
-    }
-    .mobile-dpad { width: 144px; height: 112px; display: grid; grid-template: repeat(3, 34px) / repeat(3, 42px); justify-items: center; align-items: center; }
-    .mobile-dpad button, .mobile-dash {
-      border: 1px solid #dfe4dc;
-      border-radius: 9px;
-      color: #536747;
-      background: #fff;
-      box-shadow: 0 2px 0 #edf0ec;
-      font-weight: 800;
-      touch-action: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .mobile-dpad button { width: 38px; height: 32px; font-size: 17px; }
-    .mobile-dash { width: 82px; height: 48px; letter-spacing: .8px; }
-  }
   .topbar { height: 62px; }
   nav { gap: 12px; }
   nav a { display: none; }
@@ -586,4 +573,28 @@ canvas { width: 100%; height: 100%; display: block; }
   .room-join { flex: 1; }
   .room-join input { flex: 1; }
   #roomStatus { position: static; width: 100%; }
+}
+
+@media (pointer: coarse) and (min-width: 601px) {
+  .mobile-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 24px 6px;
+    touch-action: none;
+    user-select: none;
+  }
+  .mobile-dpad { width: 144px; height: 112px; display: grid; grid-template: repeat(3, 34px) / repeat(3, 42px); justify-items: center; align-items: center; }
+  .mobile-dpad button, .mobile-dash {
+    border: 1px solid #dfe4dc;
+    border-radius: 9px;
+    color: #536747;
+    background: #fff;
+    box-shadow: 0 2px 0 #edf0ec;
+    font-weight: 800;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-dpad button { width: 38px; height: 32px; font-size: 17px; }
+  .mobile-dash { width: 82px; height: 48px; letter-spacing: .8px; }
 }

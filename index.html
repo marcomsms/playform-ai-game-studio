@@ -51,14 +51,14 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <p class="eyebrow"><span></span> AI GAME STUDIO</p>
+          <p class="eyebrow"><span></span> SMART PROMPT GAME STUDIO</p>
           <h1>What do you want<br />to play?</h1>
         </div>
 
         <form class="prompt-shell" id="promptForm">
-          <label class="prompt-label" for="prompt">Describe your game idea</label>
+          <label class="prompt-label" for="prompt">Tell the game studio exactly what you want to play</label>
           <div class="prompt-row">
-            <textarea id="prompt" rows="2" placeholder="A neon robot racing through a haunted forest...">A cozy forest where a tiny fox collects glowing seeds</textarea>
+            <textarea id="prompt" rows="2" maxlength="500" placeholder="A neon robot races through a haunted forest, collecting moon gems...">A cozy forest where a tiny fox collects glowing seeds</textarea>
             <button class="generate" id="generateButton" type="submit">
               <span>Generate</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-5.2 14-2.6-5.2L5 12Z" /><path d="M11.2 13.8 19 6" /></svg>
@@ -136,11 +136,12 @@
               </button>
             </div>
           </div>
+          <p class="world-caption" id="worldCaption">A cozy forest where a tiny fox collects glowing seeds</p>
 
           <div class="game-stage" id="gameStage">
             <canvas id="gameCanvas" width="960" height="540" aria-label="Playable game"></canvas>
             <div class="game-hud">
-              <div><span>SEEDS</span><strong id="scoreValue">0</strong></div>
+              <div><span id="scoreLabel">SEEDS</span><strong id="scoreValue">0</strong></div>
               <div><span>TIME</span><strong id="timeValue">60</strong></div>
               <div id="playersHud" hidden><span>PLAYERS</span><strong id="playerCount">1</strong></div>
             </div>
@@ -181,6 +182,7 @@
       </div>
     </div>
 
+    <script src="game-engine.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

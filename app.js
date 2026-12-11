@@ -90,7 +90,12 @@ let currentWorld = {
   objective: "Collect the glowing seeds",
   rule: "collect",
   difficulty: "Balanced",
-  creature: "little explorer"
+  creature: "little explorer",
+  collectable: "seeds",
+  enemy: "shadow creatures",
+  targetCount: 12,
+  timeLimit: 60,
+  mechanics: { collect: true }
 };
 let currentDimension = "2d";
 let running = false;
@@ -104,7 +109,11 @@ let seeds = [];
 let particles = [];
 let enemies = [];
 let pendingSeeds = new Set();
+let mazeWalls = [];
 let player = { x: 480, y: 270, r: 16, vx: 0, vy: 0 };
+let jumpTimeRemaining = 0;
+let jumpHeight = 0;
+let deliveryReady = false;
 let gameRule = "collect";
 let online = false;
 let roomCode = "";
@@ -114,6 +123,7 @@ let accountName = "";
 let generationTimer = null;
 let soundEnabled = false;
 let audioContext = null;
+let gameWon = false;
 const staticPagesHost = location.hostname.endsWith(".github.io");
 
 if (staticPagesHost && !window.PLAYFORM_MULTIPLAYER_URL) {
@@ -129,6 +139,7 @@ function resizeCanvas() {
   canvas.style.width = rect.width + "px";
   canvas.style.height = rect.height + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (gameRule === "puzzle" && mazeWalls.length) buildMaze(rect.width, rect.height);
 }
 
 function readAccounts() {
@@ -268,7 +279,7 @@ function spawnSeeds(count = 18) {
   const rect = stage.getBoundingClientRect();
   const random = randomGenerator(roomCode ? hashString(roomCode) : Math.floor(Math.random() * 0xffffffff));
   seeds = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < Math.min(20, count); i++) {
     seeds.push({
       id: i,
       x: (0.08 + random() * 0.84) * rect.width,
@@ -281,7 +292,11 @@ function spawnSeeds(count = 18) {
 
 function resetGame() {
   score = 0;
-  timeLeft = 60;
+  gameWon = false;
+  jumpTimeRemaining = 0;
+  jumpHeight = 0;
+  deliveryReady = false;
+  timeLeft = currentWorld.timeLimit || 60;
   const rect = stage.getBoundingClientRect();
   player.x = rect.width / 2;
   player.y = rect.height / 2;
@@ -289,11 +304,29 @@ function resetGame() {
   player.vy = 0;
   particles = [];
   enemies = [];
+  mazeWalls = [];
   pendingSeeds.clear();
   keys = {};
   scoreValue.textContent = "0";
-  timeValue.textContent = "60";
-  spawnSeeds();
+  timeValue.textContent = String(timeLeft);
+  if (currentWorld.rule === "puzzle") {
+    player.x = rect.width * .08;
+    player.y = rect.height * .08;
+    buildMaze(rect.width, rect.height);
+  }
+  if (currentWorld.rule === "combat" || currentWorld.rule === "escape") seeds = [];
+  else spawnSeeds(currentWorld.targetCount || 12);
+  document.getElementById("scoreLabel").textContent = currentWorld.mechanics?.combat
+    ? "DEFEATED"
+    : currentWorld.mechanics?.rescue ? "RESCUED" : "COLLECTED";
+}
+
+function buildMaze(width, height) {
+  mazeWalls = [
+    { x: width * .25, y: 0, w: 13, h: height * .7 },
+    { x: width * .5, y: height * .3, w: 13, h: height * .7 },
+    { x: width * .75, y: 0, w: 13, h: height * .7 }
+  ];
 }
 
 function polygon(points, color) {
@@ -383,14 +416,76 @@ function drawBackground(t) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-  ctx.fillStyle = currentWorld.palette[1];
-  for (let i = 0; i < 12; i++) {
-    const x = ((i * 173) % width);
-    const y = ((i * 97 + 40) % height);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 18 + (i % 3) * 7, 8 + (i % 4) * 3, i * .7, 0, Math.PI * 2);
-    ctx.fill();
+  if (currentWorld.rule === "puzzle" && currentDimension === "2d") {
+    mazeWalls.forEach(wall => {
+      ctx.fillStyle = "#342f35";
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.fillStyle = "rgba(255,255,255,.2)";
+      ctx.fillRect(wall.x, wall.y, wall.w, 3);
+    });
   }
+  ctx.fillStyle = currentWorld.palette[1];
+  if (currentWorld.themeKey === "neon") {
+    for (let i = 0; i < 11; i++) {
+      const buildingWidth = 30 + (i * 19) % 46;
+      const buildingHeight = height * (.15 + ((i * 23) % 45) / 100);
+      const x = i * width / 10 - buildingWidth / 2;
+      ctx.globalAlpha = .25;
+      ctx.fillRect(x, height - buildingHeight, buildingWidth, buildingHeight);
+      ctx.globalAlpha = .55;
+      ctx.fillStyle = currentWorld.accent;
+      for (let y = height - buildingHeight + 10; y < height - 12; y += 18) {
+        ctx.fillRect(x + 7, y, 3, 5);
+        ctx.fillRect(x + 18, y, 3, 5);
+      }
+      ctx.fillStyle = currentWorld.palette[1];
+    }
+  } else if (currentWorld.themeKey === "ocean") {
+    ctx.globalAlpha = .26;
+    for (let row = 0; row < 7; row++) {
+      ctx.beginPath();
+      ctx.ellipse(width * .5, height * (.18 + row * .13), width * (.55 - row * .035), 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (["desert", "magma"].includes(currentWorld.themeKey)) {
+    ctx.globalAlpha = .22;
+    for (let row = 0; row < 4; row++) {
+      ctx.beginPath();
+      ctx.ellipse(width * (.15 + row * .28), height * (.3 + row * .2), width * .52, height * .12, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (currentWorld.themeKey === "space") {
+    ctx.globalAlpha = .8;
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 131 + 19) % width;
+      const y = (i * 79 + 13) % height;
+      ctx.beginPath();
+      ctx.arc(x, y, i % 7 === 0 ? 2 : 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = .3;
+    ctx.beginPath();
+    ctx.arc(width * .82, height * .22, Math.min(45, width * .09), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (currentWorld.themeKey === "snow") {
+    ctx.globalAlpha = .5;
+    for (let i = 0; i < 24; i++) {
+      const x = (i * 113 + 31) % width;
+      const y = (i * 71 + 23) % height;
+      ctx.beginPath();
+      ctx.arc(x, y, 2 + i % 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 173) % width);
+      const y = ((i * 97 + 40) % height);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 18 + (i % 3) * 7, 8 + (i % 4) * 3, i * .7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
   const glow = ctx.createRadialGradient(width * .5, height * .5, 20, width * .5, height * .5, width * .65);
   glow.addColorStop(0, "rgba(255,255,220,.12)");
   glow.addColorStop(1, "rgba(20,30,20,.08)");
@@ -401,28 +496,50 @@ function drawBackground(t) {
 function drawSeed(seed, t, width, height) {
   const pulse = 1 + Math.sin(t * .003 + seed.phase) * .18;
   const [x, y] = currentDimension === "3d" ? project(seed.x, seed.y, 11, width, height) : [seed.x, seed.y];
+  const itemName = currentWorld.collectable || "orb";
+  const icons = [
+    [/\bcoin|money\b/, "🪙"], [/\bgem|crystal|diamond\b/, "💎"], [/\bstar|checkpoint|flag\b/, "⭐"],
+    [/\bseed|plant\b/, "🌱"], [/\bapple|fruit\b/, "🍎"], [/\bkey\b/, "🔑"], [/\bflower\b/, "🌼"],
+    [/\bcandy|sweet|cookie|cake\b/, "🍬"], [/\bshell\b/, "🐚"], [/\bheart\b/, "❤️"],
+    [/\bbattery|energy\b/, "🔋"], [/\bfish\b/, "🐟"], [/\bletter|book\b/, "✉️"],
+    [/\btreasure|chest|artifact\b/, "🧰"], [/\bfriend|kitten|animal|person|people|villager\b/, "🧑"]
+  ];
+  const icon = icons.find(([pattern]) => pattern.test(itemName))?.[1];
   ctx.save();
   ctx.shadowBlur = 18;
   ctx.shadowColor = currentWorld.accent;
-  ctx.fillStyle = currentWorld.accent;
-  ctx.beginPath();
-  ctx.arc(x, y, seed.r * pulse, 0, Math.PI * 2);
-  ctx.fill();
-  if (currentDimension === "3d") {
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.beginPath(); ctx.arc(x - 2, y - 2, seed.r * .3, 0, Math.PI * 2); ctx.fill();
+  if (icon) {
+    ctx.font = `${Math.max(18, seed.r * 2.8 * pulse)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(icon, x, y);
+  } else {
+    ctx.fillStyle = currentWorld.accent;
+    ctx.beginPath();
+    ctx.arc(x, y, seed.r * pulse, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
 
 function drawAvatar(x, y, color, name, remote = false) {
   const rect = stage.getBoundingClientRect();
+  const characterIcons = [
+    [/\bfox|wolf|dog\b/i, "🦊"], [/\bcat|kitten\b/i, "🐱"], [/\brabbit|bunny\b/i, "🐰"],
+    [/\brobot|android|machine\b/i, "🤖"], [/\bdragon\b/i, "🐉"], [/\bghost\b/i, "👻"],
+    [/\bastronaut|space explorer\b/i, "👨‍🚀"], [/\bpirate\b/i, "🏴‍☠️"], [/\bknight\b/i, "🛡️"],
+    [/\bshark\b/i, "🦈"], [/\bfrog\b/i, "🐸"], [/\bbear\b/i, "🐻"],
+    [/\bprincess\b/i, "👸"], [/\bwizard\b/i, "🧙"], [/\bdinosaur\b/i, "🦖"],
+    [/\bdetective\b/i, "🕵️"], [/\bbee\b/i, "🐝"], [/\bpenguin\b/i, "🐧"]
+  ];
+  const portrait = characterIcons.find(([pattern]) => pattern.test(currentWorld.creature || ""))?.[1];
   if (currentDimension === "3d") {
-    const [sx, sy] = project(x, y, 0, rect.width, rect.height);
+    const [sx, groundY] = project(x, y, 0, rect.width, rect.height);
+    const sy = groundY - (remote ? 0 : jumpHeight);
     ctx.fillStyle = "rgba(27,39,34,.25)";
-    ctx.beginPath(); ctx.ellipse(sx, sy + 5, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, groundY + 5, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = color;
-    if (currentWorld.creature === "robot") {
+    if (/robot|android|machine/i.test(currentWorld.creature || "")) {
       ctx.fillRect(sx - 12, sy - 20, 24, 23);
       ctx.fillStyle = "#fff";
       ctx.fillRect(sx - 7, sy - 13, 4, 4);
@@ -432,17 +549,25 @@ function drawAvatar(x, y, color, name, remote = false) {
       ctx.beginPath(); ctx.arc(sx, sy - 26, 3, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.beginPath(); ctx.ellipse(sx, sy - 6, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.82)";
-      ctx.beginPath(); ctx.arc(sx - 4, sy - 11, 3, 0, Math.PI * 2); ctx.arc(sx + 4, sy - 11, 3, 0, Math.PI * 2); ctx.fill();
+      if (portrait) {
+        ctx.font = "22px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(portrait, sx, sy - 8);
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,.82)";
+        ctx.beginPath(); ctx.arc(sx - 4, sy - 11, 3, 0, Math.PI * 2); ctx.arc(sx + 4, sy - 11, 3, 0, Math.PI * 2); ctx.fill();
+      }
     }
     if (name) drawPlayerName(sx, sy - 27, name);
     return;
   }
+  if (!remote) y -= jumpHeight;
   ctx.save();
   ctx.shadowBlur = 18;
   ctx.shadowColor = "rgba(20,30,20,.35)";
   ctx.fillStyle = color;
-  if (currentWorld.creature === "robot") {
+  if (/robot|android|machine/i.test(currentWorld.creature || "")) {
     ctx.fillRect(x - 14, y - 14, 28, 27);
     ctx.fillStyle = currentWorld.accent;
     ctx.fillRect(x - 8, y - 6, 5, 5);
@@ -451,11 +576,18 @@ function drawAvatar(x, y, color, name, remote = false) {
     ctx.beginPath();
     ctx.ellipse(x, y, player.r * (remote ? .9 : 1.15), player.r * (remote ? .9 : 1), 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.82)";
-    ctx.beginPath();
-    ctx.arc(x - 5, y - 6, 3.2, 0, Math.PI * 2);
-    ctx.arc(x + 5, y - 6, 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    if (portrait) {
+      ctx.font = "23px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(portrait, x, y - 1);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,.82)";
+      ctx.beginPath();
+      ctx.arc(x - 5, y - 6, 3.2, 0, Math.PI * 2);
+      ctx.arc(x + 5, y - 6, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
   if (name) drawPlayerName(x, y - 23, name);
@@ -471,6 +603,25 @@ function drawPlayerName(x, y, name) {
 function drawGame(t) {
   const rect = stage.getBoundingClientRect();
   drawBackground(t);
+  if (currentWorld.rule === "puzzle" && currentDimension === "3d") {
+    mazeWalls.forEach(wall => {
+      const bottom = [
+        project(wall.x, wall.y, 0, rect.width, rect.height),
+        project(wall.x + wall.w, wall.y, 0, rect.width, rect.height),
+        project(wall.x + wall.w, wall.y + wall.h, 0, rect.width, rect.height),
+        project(wall.x, wall.y + wall.h, 0, rect.width, rect.height)
+      ];
+      const top = [
+        project(wall.x, wall.y, 22, rect.width, rect.height),
+        project(wall.x + wall.w, wall.y, 22, rect.width, rect.height),
+        project(wall.x + wall.w, wall.y + wall.h, 22, rect.width, rect.height),
+        project(wall.x, wall.y + wall.h, 22, rect.width, rect.height)
+      ];
+      polygon([bottom[0], bottom[1], top[1], top[0]], "#45404a");
+      polygon([bottom[1], bottom[2], top[2], top[1]], "#38343e");
+      polygon(top, "#625969");
+    });
+  }
   seeds.forEach(seed => drawSeed(seed, t, rect.width, rect.height));
 
   particles.forEach(p => {
@@ -486,12 +637,45 @@ function drawGame(t) {
     drawAvatar(peer.x * rect.width, peer.y * rect.height, currentWorld.accent, peer.name, true);
   }
   enemies.forEach(enemy => {
-    ctx.fillStyle = "#e79072";
-    ctx.shadowColor = "#e79072";
+    const enemyIcons = [[/shark|fish/, "🦈"], [/ghost|spirit/, "👻"], [/bat/, "🦇"], [/zombie/, "🧟"], [/robot|machine/, "🤖"], [/alien/, "👽"], [/spider/, "🕷️"], [/monster|creature/, "👾"]];
+    const icon = enemyIcons.find(([pattern]) => pattern.test(currentWorld.enemy || ""))?.[1] || "👾";
+    const [x, y] = currentDimension === "3d"
+      ? project(enemy.x, enemy.y, 0, rect.width, rect.height)
+      : [enemy.x, enemy.y];
+    ctx.save();
     ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.arc(enemy.x, enemy.y, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.shadowColor = "#e79072";
+    ctx.font = "28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(icon, x, y);
+    ctx.restore();
   });
+  if (currentWorld.rule === "escape") {
+    ctx.save();
+    ctx.fillStyle = "#e5f4c7";
+    ctx.shadowColor = "#e5f4c7";
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.arc(rect.width - 34, rect.height / 2, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (currentWorld.rule === "delivery" && deliveryReady) {
+    ctx.save();
+    ctx.fillStyle = "#e5f4c7";
+    ctx.shadowColor = "#e5f4c7";
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.arc(rect.width - 40, 45, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#354332";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("DROP", rect.width - 40, 49);
+    ctx.restore();
+  }
   drawAvatar(player.x, player.y, currentWorld.player, "", false);
 }
 
@@ -520,14 +704,27 @@ function update(dt) {
   player.y += player.vy * dt;
   player.x = Math.max(player.r, Math.min(rect.width - player.r, player.x));
   player.y = Math.max(player.r + 5, Math.min(rect.height - player.r, player.y));
+  mazeWalls.forEach(wall => {
+    const closestX = Math.max(wall.x, Math.min(player.x, wall.x + wall.w));
+    const closestY = Math.max(wall.y, Math.min(player.y, wall.y + wall.h));
+    if (Math.hypot(player.x - closestX, player.y - closestY) < player.r) {
+      player.x = Math.max(player.r, Math.min(rect.width - player.r, player.x - player.vx * dt));
+      player.y = Math.max(player.r + 5, Math.min(rect.height - player.r, player.y - player.vy * dt));
+      player.vx = 0;
+      player.vy = 0;
+    }
+  });
 
+  jumpTimeRemaining = Math.max(0, jumpTimeRemaining - dt);
+  jumpHeight = jumpTimeRemaining ? Math.sin((1 - jumpTimeRemaining / 650) * Math.PI) * 44 : 0;
   enemies.forEach(enemy => {
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy) || 1;
-    enemy.x += dx / distance * dt * .045;
-    enemy.y += dy / distance * dt * .045;
-    if (distance < player.r + 13 && running) endGame();
+    const pursuitSpeed = currentWorld.difficulty === "Challenging" ? .05 : .035;
+    enemy.x += dx / distance * dt * pursuitSpeed;
+    enemy.y += dy / distance * dt * pursuitSpeed;
+    if (distance < player.r + 13 && jumpHeight < 18 && gameRule !== "combat" && running) endGame();
   });
 
   seeds = seeds.filter(seed => {
@@ -546,7 +743,12 @@ function update(dt) {
 
   particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= .025; });
   particles = particles.filter(p => p.life > 0);
-  if (!online && seeds.length === 0) spawnSeeds();
+  if (gameRule === "escape" && player.x >= rect.width - 56 && Math.abs(player.y - rect.height / 2) < 70) {
+    endGame(true);
+  }
+  if (gameRule === "delivery" && deliveryReady && player.x >= rect.width - 72 && player.y <= 80) {
+    endGame(true);
+  }
 }
 
 function loop(t) {
@@ -565,11 +767,11 @@ function startGame(sendStart = true) {
     return;
   }
   resetGame();
-  if (gameRule === "dodge") {
+  if (currentWorld.mechanics?.avoid || currentWorld.mechanics?.combat) {
     const rect = stage.getBoundingClientRect();
     const seed = hashString(currentWorld.title) ^ (roomCode ? hashString(roomCode) : Date.now());
     const random = randomGenerator(seed);
-    enemies = Array.from({ length: 3 }, () => ({
+    enemies = Array.from({ length: currentWorld.enemyCount || currentWorld.targetCount || 3 }, () => ({
       x: 40 + random() * Math.max(1, rect.width - 80),
       y: 40 + random() * Math.max(1, rect.height - 80)
     }));
@@ -591,12 +793,20 @@ function startGame(sendStart = true) {
   requestAnimationFrame(loop);
 }
 
-function endGame() {
+function endGame(completed = false) {
   running = false;
+  gameWon = completed;
   clearInterval(timerId);
   clearInterval(positionSyncId);
-  document.getElementById("endLabel").textContent = currentWorld.title.toUpperCase() + " COMPLETE";
-  document.getElementById("endScore").textContent = score + (score === 1 ? " seed" : " seeds");
+  document.getElementById("endLabel").textContent = completed
+    ? `${currentWorld.title.toUpperCase()} COMPLETE`
+    : `${currentWorld.title.toUpperCase()} · TRY AGAIN`;
+  const scoreNoun = currentWorld.mechanics?.combat ? " enemies defeated"
+    : currentWorld.mechanics?.rescue ? " rescued"
+      : ` ${currentWorld.collectable || "items"} collected`;
+  document.getElementById("endScore").textContent = completed && currentWorld.rule === "delivery"
+    ? `Delivered ${score} ${currentWorld.collectable || "items"}`
+    : `${score}${scoreNoun}`;
   endOverlay.hidden = false;
 }
 
@@ -649,6 +859,10 @@ function applySeedCollection(id, collector) {
     oscillator.stop(audioContext.currentTime + .12);
   }
   seeds = seeds.filter(item => item.id !== id);
+  if (score >= (currentWorld.targetCount || 12)) {
+    if (gameRule === "delivery") deliveryReady = true;
+    else endGame(true);
+  }
 }
 
 function updatePlayerCount() {
@@ -672,7 +886,15 @@ function getGameConfig() {
     difficulty: currentWorld.difficulty,
     creature: currentWorld.creature,
     rule: gameRule,
-    dimension: currentDimension
+    dimension: currentDimension,
+    collectable: currentWorld.collectable,
+    enemy: currentWorld.enemy,
+    targetCount: currentWorld.targetCount,
+    enemyCount: currentWorld.enemyCount,
+    timeLimit: currentWorld.timeLimit,
+    location: currentWorld.location,
+    mechanics: currentWorld.mechanics,
+    prompt: currentWorld.prompt
   };
 }
 
@@ -687,7 +909,16 @@ function applyRoomConfig(config) {
     objective: typeof config.objective === "string" ? config.objective.slice(0, 100) : "Collect the glowing seeds",
     difficulty: typeof config.difficulty === "string" ? config.difficulty.slice(0, 24) : "Balanced",
     creature: typeof config.creature === "string" ? config.creature.slice(0, 30) : "little explorer",
-    rule: ["collect", "race", "dodge", "jump", "puzzle"].includes(config.rule) ? config.rule : "collect"
+    collectable: typeof config.collectable === "string" ? config.collectable.slice(0, 50) : "glowing orbs",
+    enemy: typeof config.enemy === "string" ? config.enemy.slice(0, 50) : "shadow creatures",
+    targetCount: Number.isInteger(config.targetCount) ? Math.min(20, Math.max(1, config.targetCount)) : 12,
+    enemyCount: Number.isInteger(config.enemyCount) ? Math.min(20, Math.max(1, config.enemyCount)) : 3,
+    timeLimit: Number.isInteger(config.timeLimit) ? Math.min(300, Math.max(10, config.timeLimit)) : 60,
+    location: typeof config.location === "string" ? config.location.slice(0, 60) : "dreamlike world",
+    mechanics: config.mechanics && typeof config.mechanics === "object" ? config.mechanics : {},
+    prompt: typeof config.prompt === "string" ? config.prompt.slice(0, 500) : "",
+    description: typeof config.prompt === "string" ? config.prompt.slice(0, 500) : "A new adventure built from your idea",
+    rule: ["collect", "race", "dodge", "combat", "rescue", "delivery", "escape", "jump", "puzzle"].includes(config.rule) ? config.rule : "collect"
   };
   currentDimension = config.dimension === "3d" ? "3d" : "2d";
   dimensions.forEach(button => button.classList.toggle("active", button.dataset.dimension === currentDimension));
@@ -774,11 +1005,6 @@ function connectRoom(create, code = "") {
     peers.clear();
     clearInterval(positionSyncId);
     updatePlayerCount();
-
-    if ("serviceWorker" in navigator && location.protocol === "https:") {
-      navigator.serviceWorker.register("./service-worker.js")
-        .catch(error => console.error("Could not enable offline app support:", error));
-    }
     if (!document.body.classList.contains("signed-out")) setRoomStatus("Disconnected from the game server.", true);
   });
 }
@@ -794,6 +1020,11 @@ function disconnectRoom() {
   clearInterval(timerId);
   clearInterval(positionSyncId);
   updatePlayerCount();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => console.error("Could not enable offline app support:", error));
+  }
 }
 
 window.addEventListener("keydown", event => {
@@ -809,6 +1040,29 @@ window.addEventListener("keyup", event => { keys[event.code] = false; });
 window.addEventListener("blur", () => { keys = {}; });
 
 function boostPlayer() {
+  if (gameRule === "combat" && enemies.length) {
+    let nearestIndex = -1;
+    let nearestDistance = 76;
+    enemies.forEach((enemy, index) => {
+      const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+    if (nearestIndex >= 0) {
+      const [enemy] = enemies.splice(nearestIndex, 1);
+      score++;
+      scoreValue.textContent = String(score);
+      particles.push({ x: enemy.x, y: enemy.y, vx: 0, vy: -2, r: 12, life: 1, color: currentWorld.accent });
+      if (enemies.length === 0) endGame(true);
+      return;
+    }
+  }
+  if (currentWorld.mechanics?.jump) {
+    jumpTimeRemaining = 650;
+    return;
+  }
   const speed = Math.hypot(player.vx, player.vy);
   if (speed > .1) {
     player.vx *= 1.8;
@@ -846,47 +1100,7 @@ document.querySelectorAll(".suggestions button").forEach(button => {
 });
 
 function interpretPrompt(text) {
-  const lower = text.toLowerCase();
-  const matches = [
-    ["ocean", /\bocean|underwater|sea|coral|fish|sail|submarine\b/],
-    ["desert", /\bdesert|sand|dune|cactus|pyramid\b/],
-    ["snow", /\bsnow|ice|frost|winter|arctic|glacier\b/],
-    ["magma", /\blava|volcano|magma|fire|ember\b/],
-    ["candy", /\bcandy|sweet|cake|sugar|dessert\b/],
-    ["neon", /\bneon|cyber|robot|racing|race|city|racer\b/],
-    ["space", /\bspace|alien|astronaut|planet|galaxy|moon\b/],
-    ["spooky", /\bghost|haunted|spooky|witch|vampire\b/],
-    ["forest", /\bforest|fox|wood|tree|garden|cozy|seed|nature\b/]
-  ];
-  const themeKey = matches.find(([, pattern]) => pattern.test(lower))?.[0] || "forest";
-  const creature = [
-    ["fox", /\bfox|wolf|bear|rabbit|cat|dog|pet|animal|creature\b/],
-    ["robot", /\brobot|android|machine|cyborg\b/],
-    ["astronaut", /\bastronaut|space explorer|alien\b/],
-    ["pirate", /\bpirate|captain|ship\b/],
-    ["racer", /\brace|racing|car|drive|speed\b/],
-    ["adventurer", /\bexplor|adventur|journey|quest\b/]
-  ].find(([, pattern]) => pattern.test(lower))?.[0] || "little explorer";
-  let rule = "collect";
-  let objective = "Collect the glowing seeds";
-  if (/\brace|racing|drive|car|speed|lap\b/.test(lower)) {
-    rule = "race";
-    objective = "Race through the world and collect the glowing checkpoints";
-  } else if (/\bdodge|avoid|survive|chase|escape|enemy|monster\b/.test(lower)) {
-    rule = "dodge";
-    objective = "Gather glowing seeds while staying on the move";
-  } else if (/\bjump|platform|platformer|hop\b/.test(lower)) {
-    rule = "jump";
-    objective = "Explore the world and gather glowing seeds";
-  } else if (/\bsolve|puzzle|maze|match|memory\b/.test(lower)) {
-    rule = "puzzle";
-    objective = "Find the glowing seeds hidden around the world";
-  }
-  const theme = worlds[themeKey];
-  const title = `${creature === "little explorer" ? "Little Explorer" : creature.replace(/\b\w/g, char => char.toUpperCase())} in ${theme.title}`;
-  const difficulty = /\bhard|difficult|challeng|expert\b/.test(lower) ? "Challenging" :
-    /\beasy|relax|cozy|calm\b/.test(lower) ? "Relaxed" : "Balanced";
-  return { ...theme, themeKey, title, objective, rule, difficulty, creature };
+  return window.PlayFormGameEngine.compile(text);
 }
 
 function selectGeneratedWorld(world, broadcastConfig = true) {
@@ -897,8 +1111,13 @@ function selectGeneratedWorld(world, broadcastConfig = true) {
   }
   document.getElementById("gameTitle").textContent = world.title;
   document.getElementById("actionLabel").textContent = world.action;
+  document.getElementById("mobileDash").textContent = world.action.toUpperCase();
   document.getElementById("startObjective").textContent = world.objective;
   document.getElementById("worldDifficulty").textContent = world.difficulty;
+  document.getElementById("worldCaption").textContent = world.description;
+  document.getElementById("scoreLabel").textContent = world.mechanics?.combat
+    ? "DEFEATED"
+    : world.mechanics?.rescue ? "RESCUED" : "COLLECTED";
   document.querySelectorAll(".world-card").forEach(card => {
     card.classList.toggle("active", Boolean(world.worldKey) && card.dataset.world === world.worldKey);
   });
@@ -925,7 +1144,12 @@ document.querySelectorAll(".world-card").forEach(card => {
       rule: "collect",
       objective: "Collect the glowing seeds",
       difficulty: "Balanced",
-      creature: "little explorer"
+      creature: "little explorer",
+      collectable: "seeds",
+      targetCount: 12,
+      timeLimit: 60,
+      mechanics: { collect: true },
+      description: `Explore ${world.title} and collect glowing seeds`
     });
   });
 });
