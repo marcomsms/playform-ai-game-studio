@@ -112,6 +112,8 @@ let socket = null;
 let myPeerId = "";
 let accountName = "";
 let generationTimer = null;
+let soundEnabled = false;
+let audioContext = null;
 const staticPagesHost = location.hostname.endsWith(".github.io");
 
 if (staticPagesHost && !window.PLAYFORM_MULTIPLAYER_URL) {
@@ -196,6 +198,7 @@ authForm.addEventListener("submit", async event => {
       }
     }
     sessionStorage.setItem(sessionKey, username);
+    document.getElementById("password").value = "";
     signIn(username);
   } catch (error) {
     authError.textContent = error instanceof Error ? error.message : "Could not save your account in this browser.";
@@ -210,7 +213,28 @@ function signIn(username) {
   const profileButton = document.getElementById("profileButton");
   profileButton.textContent = username.slice(0, 1).toUpperCase();
   profileButton.title = `Signed in as ${username} · click to sign out`;
+  requestAnimationFrame(() => {
+    resizeCanvas();
+    drawGame(performance.now());
+  });
 }
+
+document.getElementById("soundToggle").addEventListener("click", async event => {
+  soundEnabled = !soundEnabled;
+  const button = event.currentTarget;
+  button.setAttribute("aria-pressed", String(soundEnabled));
+  button.setAttribute("aria-label", soundEnabled ? "Disable sound" : "Enable sound");
+  if (soundEnabled && window.AudioContext) {
+    audioContext ||= new AudioContext();
+    if (audioContext.state === "suspended") await audioContext.resume();
+  }
+});
+
+document.querySelector(".library-heading button").addEventListener("click", () => {
+  prompt.value = "";
+  promptCount.textContent = "0 / 500";
+  prompt.focus();
+});
 
 document.getElementById("profileButton").addEventListener("click", () => {
   disconnectRoom();
@@ -576,6 +600,25 @@ function endGame() {
   endOverlay.hidden = false;
 }
 
+function bindTouchButton(button, keyCode) {
+  const press = event => {
+    event.preventDefault();
+    keys[keyCode] = true;
+  };
+  const release = event => {
+    keys[keyCode] = false;
+  };
+  button.addEventListener("pointerdown", press);
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", release);
+}
+
+document.querySelectorAll("[data-control]").forEach(button => bindTouchButton(button, button.dataset.control));
+document.getElementById("mobileDash").addEventListener("pointerdown", event => {
+  event.preventDefault();
+  if (running) boostPlayer();
+});
+
 function applySeedCollection(id, collector) {
   pendingSeeds.delete(id);
   const seed = seeds.find(item => item.id === id);
@@ -591,6 +634,19 @@ function applySeedCollection(id, collector) {
       life: 1,
       color: currentWorld.accent
     });
+  }
+  if (soundEnabled && audioContext) {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(990, audioContext.currentTime + .08);
+    gain.gain.setValueAtTime(.055, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .12);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + .12);
   }
   seeds = seeds.filter(item => item.id !== id);
 }
@@ -742,16 +798,25 @@ function disconnectRoom() {
 
 window.addEventListener("keydown", event => {
   keys[event.code] = true;
-  if (event.code === "Space") {
+  if (event.code === "Space" && !event.repeat) {
     event.preventDefault();
     if (running) {
-      player.vx *= 1.8;
-      player.vy *= 1.8;
+      boostPlayer();
     }
   }
 });
 window.addEventListener("keyup", event => { keys[event.code] = false; });
 window.addEventListener("blur", () => { keys = {}; });
+
+function boostPlayer() {
+  const speed = Math.hypot(player.vx, player.vy);
+  if (speed > .1) {
+    player.vx *= 1.8;
+    player.vy *= 1.8;
+  } else {
+    player.vy -= .45;
+  }
+}
 
 document.getElementById("playButton").addEventListener("click", () => startGame());
 document.getElementById("playAgainButton").addEventListener("click", () => startGame());
