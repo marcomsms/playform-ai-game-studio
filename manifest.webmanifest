@@ -1,0 +1,19 @@
+{
+  "name": "PlayForm — AI Game Studio",
+  "short_name": "PlayForm",
+  "description": "Create and play custom little worlds on any device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f8f5",
+  "theme_color": "#f7f8f5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

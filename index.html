@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PlayForm — Game Generator</title>
+    <meta name="theme-color" content="#f7f8f5" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PlayForm" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23202326'/%3E%3Cpath d='M8 21V15h4v6zm6 0V10h4v11zm6 0v-8h4v8z' fill='%23b8d68a'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="signed-out">
+    <section class="auth-screen" id="authScreen">
+      <form class="auth-card" id="authForm">
+        <a class="brand auth-brand" href="#" aria-label="PlayForm home">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span>PlayForm</span>
+        </a>
+        <p class="eyebrow"><span></span> YOUR PERSONAL GAME STUDIO</p>
+        <h1 id="authTitle">Welcome back</h1>
+        <p class="auth-intro" id="authIntro">Sign in and jump back into your worlds.</p>
+        <label class="auth-label" for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" maxlength="24" required placeholder="Your username" />
+        <label class="auth-label" for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters" />
+        <p class="auth-error" id="authError" role="alert"></p>
+        <button class="auth-submit" id="authSubmit" type="submit">Sign in <span>→</span></button>
+        <p class="auth-switch"><span id="authSwitchText">New here?</span> <button id="authSwitch" type="button">Create an account</button></p>
+        <p class="auth-note">Accounts are saved in this browser only. Don't reuse a real password.</p>
+      </form>
+    </section>
+
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="PlayForm home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>PlayForm</span>
+      </a>
+      <nav>
+        <a class="active" href="#">Create</a>
+        <a href="#">Explore</a>
+        <button class="icon-button" id="soundToggle" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.7 8.5H3.5v7h3.2L11 19V5Zm4.2 3.1a5.5 5.5 0 0 1 0 7.8M17.8 5.5a9 9 0 0 1 0 13" /></svg>
+        </button>
+        <button class="profile" id="profileButton" aria-label="Sign out">M</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> AI GAME STUDIO</p>
+          <h1>What do you want<br />to play?</h1>
+        </div>
+
+        <form class="prompt-shell" id="promptForm">
+          <label class="prompt-label" for="prompt">Describe your game idea</label>
+          <div class="prompt-row">
+            <textarea id="prompt" rows="2" placeholder="A neon robot racing through a haunted forest...">A cozy forest where a tiny fox collects glowing seeds</textarea>
+            <button class="generate" id="generateButton" type="submit">
+              <span>Generate</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-5.2 14-2.6-5.2L5 12Z" /><path d="M11.2 13.8 19 6" /></svg>
+            </button>
+          </div>
+          <div class="prompt-footer">
+            <div class="suggestions" aria-label="Prompt suggestions">
+              <button type="button" data-prompt="A neon robot racing through a cyberpunk city">Neon racer</button>
+              <button type="button" data-prompt="A tiny astronaut exploring an alien garden">Alien garden</button>
+              <button type="button" data-prompt="A pirate ship battling sea monsters">Pirate quest</button>
+              <button type="button" data-prompt="A cozy cafe where cats deliver coffee">Cat cafe</button>
+            </div>
+            <span class="prompt-count" id="promptCount">57 / 500</span>
+          </div>
+          <div class="creation-options">
+            <div class="option-group" role="group" aria-label="Game dimension">
+              <span>WORLD</span>
+              <button class="choice active" type="button" data-dimension="2d">2D</button>
+              <button class="choice" type="button" data-dimension="3d">3D</button>
+            </div>
+            <label class="online-choice"><input id="onlineToggle" type="checkbox" /><span class="toggle"></span><span id="onlineLabelText">Online co-op</span></label>
+          </div>
+        </form>
+      </section>
+
+      <section class="online-panel" id="onlinePanel" hidden>
+        <div>
+          <p class="eyebrow"><span></span> PLAY TOGETHER</p>
+          <h2>Bring a friend into your world.</h2>
+          <p>Start a room or enter a friend's code. Both players need to open this app on the same reachable server.</p>
+        </div>
+        <div class="room-controls">
+          <button class="room-create" id="createRoom">Create room</button>
+          <div class="room-join"><input id="roomCodeInput" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" /><button id="joinRoom">Join</button></div>
+          <p id="roomStatus" role="status">Not connected</p>
+        </div>
+      </section>
+
+      <section class="studio">
+        <aside class="library">
+          <div class="library-heading">
+            <span>Recent worlds</span>
+            <button aria-label="Add new world">+</button>
+          </div>
+          <div class="world-list" id="worldList">
+            <button class="world-card active" data-world="forest">
+              <span class="world-thumb forest-thumb"><i></i></span>
+              <span><strong>Moonlit Forest</strong><small>Just now</small></span>
+            </button>
+            <button class="world-card" data-world="neon">
+              <span class="world-thumb neon-thumb"><i></i></span>
+              <span><strong>Neon Drift</strong><small>12 min ago</small></span>
+            </button>
+            <button class="world-card" data-world="space">
+              <span class="world-thumb space-thumb"><i></i></span>
+              <span><strong>Garden Nine</strong><small>Yesterday</small></span>
+            </button>
+          </div>
+        </aside>
+
+        <section class="game-panel">
+          <div class="game-toolbar">
+            <div>
+              <span class="status-dot"></span>
+              <strong id="gameTitle">Moonlit Forest</strong>
+              <span class="difficulty-badge" id="worldDifficulty">Balanced</span>
+              <span class="mode-badge" id="modeBadge">2D · SOLO</span>
+            </div>
+            <div class="toolbar-actions">
+              <button id="restartButton" aria-label="Restart game">
+                <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 7.1M20 11V5m0 6h-6" /></svg>
+              </button>
+              <button id="fullscreenButton" aria-label="Fullscreen">
+                <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5m13 5h5v-5" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="game-stage" id="gameStage">
+            <canvas id="gameCanvas" width="960" height="540" aria-label="Playable game"></canvas>
+            <div class="game-hud">
+              <div><span>SEEDS</span><strong id="scoreValue">0</strong></div>
+              <div><span>TIME</span><strong id="timeValue">60</strong></div>
+              <div id="playersHud" hidden><span>PLAYERS</span><strong id="playerCount">1</strong></div>
+            </div>
+            <div class="start-overlay" id="startOverlay">
+              <div class="orbit"></div>
+              <p id="startObjective">Collect the glowing seeds</p>
+              <button id="playButton">Play <span>→</span></button>
+            </div>
+            <div class="end-overlay" id="endOverlay" hidden>
+              <p id="endLabel">FOREST COMPLETE</p>
+              <h2 id="endScore">12 seeds</h2>
+              <button id="playAgainButton">Play again</button>
+            </div>
+          </div>
+
+          <div class="game-footer">
+            <div class="controls"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span>Move</span></div>
+            <div class="controls"><span class="key wide">SPACE</span><span id="actionLabel">Dash</span></div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div class="generating" id="generating" hidden>
+      <div class="generator-card">
+        <div class="spark"><span></span></div>
+        <p id="generatorText">Designing your world...</p>
+        <div class="progress"><span id="progressBar"></span></div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
